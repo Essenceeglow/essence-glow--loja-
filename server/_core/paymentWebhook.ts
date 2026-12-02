@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "../db";
-import { orders, orderItems, products, users } from "../../drizzle/schema";
+import { orders, orderItems, products, users, userAddresses } from "../../drizzle/schema";
 import { getPaymentStatus } from "./mercadoPago";
 import { notifyNewSale } from "./emailNotifications";
+import { sendOrderToUtmify } from "./utmify";
 
 /**
  * Rota que o Mercado Pago chama automaticamente para avisar sobre mudanças no
@@ -31,7 +32,8 @@ export async function handleMercadoPagoWebhook(request: Request): Promise<Respon
       return ok();
     }
 
-    const { status, externalReference } = await getPaymentStatus(String(paymentId));
+    const payment = await getPaymentStatus(String(paymentId));
+    const { status, externalReference } = payment;
     if (!externalReference) return ok();
 
     const orderId = parseInt(externalReference, 10);
@@ -69,6 +71,53 @@ export async function handleMercadoPagoWebhook(request: Request): Promise<Respon
           });
         }
       }
+    }
+
+    // Avisa a Utmify (aprovado, pendente, recusado, reembolsado...). Falhas aqui
+    // nunca atrapalham a confirmação do pedido.
+    try {
+      const db = await getDb();
+      if (db) {
+        const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+        if (order) {
+          const items = await db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+          const allProducts = await db.select().from(products);
+          const productMap = new Map(allProducts.map((p) => [p.id, p]));
+          const [customer] = await db.select().from(users).where(eq(users.id, order.userId)).limit(1);
+          const [address] = await db.select().from(userAddresses).where(eq(userAddresses.id, order.addressId)).limit(1);
+
+          await sendOrderToUtmify({
+            order: {
+              orderNumber: order.orderNumber,
+              createdAt: order.createdAt,
+              totalAmount: order.totalAmount as any,
+              tracking: order.tracking ?? null,
+            },
+            items: items.map((i) => ({
+              productId: i.productId,
+              name: productMap.get(i.productId)?.name ?? `Produto #${i.productId}`,
+              quantity: i.quantity,
+              price: i.price as any,
+            })),
+            customer: {
+              name: address?.fullName ?? customer?.name ?? null,
+              email: customer?.email ?? null,
+              phone: address?.phone ?? null,
+            },
+            payment: {
+              status,
+              paymentTypeId: payment.paymentTypeId,
+              paymentMethodId: payment.paymentMethodId,
+              feeDetails: payment.feeDetails,
+              dateApproved: payment.dateApproved,
+              dateLastUpdated: payment.dateLastUpdated,
+              payerDocument: payment.payerDocument,
+            },
+          });
+        }
+      }
+    } catch (error) {
+      console.error("[Utmify] Erro ao preparar o envio:", error);
     }
 
     return ok();

@@ -18,6 +18,7 @@ export type Bindings = {
   PUBLIC_SITE_URL?: string;
   RESEND_API_KEY?: string;
   NOTIFICATION_EMAIL?: string;
+  UTMIFY_API_TOKEN?: string;
 };
 
 type Store = {

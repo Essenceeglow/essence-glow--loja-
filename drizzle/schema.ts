@@ -156,6 +156,8 @@ export const orders = pgTable("orders", {
   paymentMethod: varchar("paymentMethod", { length: 50 }), // mercadopago, inter, pix, etc
   stripePaymentIntentId: varchar("stripePaymentIntentId", { length: 255 }),
   notes: text("notes"),
+  // UTMs e IP do cliente no momento da compra (para o rastreamento da Utmify)
+  tracking: json("tracking").$type<Record<string, string>>(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 });

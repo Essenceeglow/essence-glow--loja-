@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Truck, Loader2, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { getTracking } from "@/lib/tracking";
 import type { CartItem } from "@/App";
 
 const CART_STORAGE_KEY = "essence-glow-cart";
@@ -91,6 +92,7 @@ export default function Checkout() {
         totalAmount: total,
         shippingCost: shipping,
         paymentMethod: "mercadopago",
+        tracking: getTracking(),
       });
 
       // 3. Gera o link de pagamento do Mercado Pago

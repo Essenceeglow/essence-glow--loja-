@@ -91,9 +91,24 @@ export async function getPaymentStatus(paymentId: string) {
     const detail = await res.text().catch(() => "");
     throw new Error(`Mercado Pago payment lookup failed (${res.status}): ${detail}`);
   }
-  const result = (await res.json()) as { status?: string; external_reference?: string | null };
+  const result = (await res.json()) as {
+    status?: string;
+    external_reference?: string | null;
+    payment_type_id?: string;
+    payment_method_id?: string;
+    fee_details?: { amount?: number }[];
+    date_approved?: string | null;
+    date_last_updated?: string | null;
+    payer?: { identification?: { number?: string } };
+  };
   return {
     status: result.status, // approved, pending, rejected, etc.
     externalReference: result.external_reference,
+    paymentTypeId: result.payment_type_id,
+    paymentMethodId: result.payment_method_id,
+    feeDetails: (result.fee_details ?? []).map((f) => ({ amount: Number(f.amount ?? 0) })),
+    dateApproved: result.date_approved ?? null,
+    dateLastUpdated: result.date_last_updated ?? null,
+    payerDocument: result.payer?.identification?.number ?? null,
   };
 }

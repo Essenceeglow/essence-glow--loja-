@@ -23,4 +23,7 @@ export const ENV = {
   get notificationEmail() {
     return getBindings().NOTIFICATION_EMAIL ?? "";
   },
+  get utmifyApiToken() {
+    return getBindings().UTMIFY_API_TOKEN ?? "";
+  },
 };

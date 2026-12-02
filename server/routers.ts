@@ -578,11 +578,25 @@ export const appRouter = router({
         totalAmount: z.number(),
         shippingCost: z.number(),
         paymentMethod: z.string(),
+        // UTMs guardadas no navegador (só estes campos, com tamanho limitado)
+        tracking: z.object({
+          utm_source: z.string().max(300).optional(),
+          utm_medium: z.string().max(300).optional(),
+          utm_campaign: z.string().max(300).optional(),
+          utm_content: z.string().max(300).optional(),
+          utm_term: z.string().max(300).optional(),
+          src: z.string().max(300).optional(),
+          sck: z.string().max(300).optional(),
+        }).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await getDb();
         if (!db) throw new Error('Database not available');
         try {
+          const clientIp = ctx.req.headers.get('cf-connecting-ip');
+          const tracking: Record<string, string> = { ...(input.tracking ?? {}) };
+          if (clientIp) tracking._ip = clientIp;
+
           const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
           
           const [insertedOrder] = await db.insert(orders).values({
@@ -593,6 +607,7 @@ export const appRouter = router({
             shippingCost: input.shippingCost as any,
             paymentMethod: input.paymentMethod,
             status: 'pending',
+            tracking: Object.keys(tracking).length ? tracking : null,
           }).returning({ id: orders.id });
 
           const orderId = insertedOrder.id;
