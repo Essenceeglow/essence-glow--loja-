@@ -1,11 +1,9 @@
-import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
 import { getDb } from "./db";
 import { categories, products, productVariants, orders, orderItems, userAddresses, productReviews, productBundles, bundleItems, users } from "../drizzle/schema";
 import { eq, desc, and } from "drizzle-orm";
-import { COOKIE_NAME } from "../shared/const";
 import { createPaymentPreference } from "./_core/mercadoPago";
 
 export const appRouter = router({
@@ -13,11 +11,8 @@ export const appRouter = router({
   
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
-    logout: publicProcedure.mutation(({ ctx }) => {
-      const cookieOptions = getSessionCookieOptions(ctx.req);
-      ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return { success: true } as const;
-    }),
+    // A sessão fica no Supabase Auth (no navegador); não há cookie no servidor.
+    logout: publicProcedure.mutation(() => ({ success: true } as const)),
   }),
 
   products: router({
@@ -583,11 +578,25 @@ export const appRouter = router({
         totalAmount: z.number(),
         shippingCost: z.number(),
         paymentMethod: z.string(),
+        // UTMs guardadas no navegador (só estes campos, com tamanho limitado)
+        tracking: z.object({
+          utm_source: z.string().max(300).optional(),
+          utm_medium: z.string().max(300).optional(),
+          utm_campaign: z.string().max(300).optional(),
+          utm_content: z.string().max(300).optional(),
+          utm_term: z.string().max(300).optional(),
+          src: z.string().max(300).optional(),
+          sck: z.string().max(300).optional(),
+        }).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
         const db = await getDb();
         if (!db) throw new Error('Database not available');
         try {
+          const clientIp = ctx.req.headers.get('cf-connecting-ip');
+          const tracking: Record<string, string> = { ...(input.tracking ?? {}) };
+          if (clientIp) tracking._ip = clientIp;
+
           const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
           
           const [insertedOrder] = await db.insert(orders).values({
@@ -598,6 +607,7 @@ export const appRouter = router({
             shippingCost: input.shippingCost as any,
             paymentMethod: input.paymentMethod,
             status: 'pending',
+            tracking: Object.keys(tracking).length ? tracking : null,
           }).returning({ id: orders.id });
 
           const orderId = insertedOrder.id;

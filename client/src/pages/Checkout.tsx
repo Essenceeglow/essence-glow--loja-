@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Truck, Loader2, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { getTracking } from "@/lib/tracking";
 import type { CartItem } from "@/App";
 
 const CART_STORAGE_KEY = "essence-glow-cart";
@@ -41,7 +42,7 @@ export default function Checkout() {
   const createPreference = trpc.payments.createPreference.useMutation();
 
   const subtotal = cartItems.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
-  // TEMPORÁRIO: frete zerado só para teste de pagamento real. Lembrar de reverter depois!
+  // Frete grátis para todos os pedidos (mesmo valor usado no carrinho).
   const shipping: number = 0;
   const total = subtotal + shipping;
 
@@ -91,6 +92,7 @@ export default function Checkout() {
         totalAmount: total,
         shippingCost: shipping,
         paymentMethod: "mercadopago",
+        tracking: getTracking(),
       });
 
       // 3. Gera o link de pagamento do Mercado Pago

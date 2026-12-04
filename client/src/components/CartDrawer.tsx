@@ -30,7 +30,8 @@ export default function CartDrawer({
   onRemoveItem,
 }: CartDrawerProps) {
   const subtotal = items.reduce((sum, item) => sum + (typeof item.price === 'string' ? parseFloat(item.price) : item.price) * item.quantity, 0);
-  const shipping = subtotal > 0 ? 15 : 0;
+  // Frete grátis para todos os pedidos (mesmo valor usado no checkout)
+  const shipping: number = 0;
   const total = subtotal + shipping;
 
   return (

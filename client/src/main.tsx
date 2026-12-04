@@ -7,6 +7,7 @@ import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
 import { supabase } from "@/lib/supabaseClient";
+import { captureTracking } from "@/lib/tracking";
 import "./index.css";
 
 const queryClient = new QueryClient();
@@ -66,6 +67,8 @@ const trpcClient = trpc.createClient({
     }),
   ],
 });
+
+captureTracking();
 
 createRoot(document.getElementById("root")!).render(
   <trpc.Provider client={trpcClient} queryClient={queryClient}>
